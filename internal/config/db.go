@@ -14,7 +14,7 @@ func ConnectDB() {
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
 		// Default for local development
-		dsn = "postgres://sonyaalexandrapaleng:pass@localhost:5432/E_sparepart"
+		dsn = "postgres://postgres:postgres@localhost:5432/E_sparepart"
 	}
 
 	pool, err := pgxpool.New(context.Background(), dsn)

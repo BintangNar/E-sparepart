@@ -2,11 +2,14 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
 	"sparepart-mgmt/internal/config"
 	"sparepart-mgmt/internal/model"
+
+	"github.com/jackc/pgx/v5"
 )
 
 const selectSparepart = `
@@ -40,7 +43,7 @@ func scanSparepart(row interface {
 	)
 }
 
-func GetAllSpareparts(jenisMesin, search string) ([]model.Sparepart, error) {
+func GetAllSpareparts(jenisMesin, search string, nameOnly bool) ([]model.Sparepart, error) {
 	conditions := []string{}
 	args := []interface{}{}
 	argIdx := 1
@@ -51,8 +54,12 @@ func GetAllSpareparts(jenisMesin, search string) ([]model.Sparepart, error) {
 		argIdx++
 	}
 	if search != "" {
-		conditions = append(conditions,
-			fmt.Sprintf("(nama_item ILIKE $%d OR kode_oracle ILIKE $%d)", argIdx, argIdx))
+		if nameOnly {
+			conditions = append(conditions, fmt.Sprintf("nama_item ILIKE $%d", argIdx))
+		} else {
+			conditions = append(conditions,
+				fmt.Sprintf("(nama_item ILIKE $%d OR kode_oracle ILIKE $%d)", argIdx, argIdx))
+		}
 		args = append(args, "%"+search+"%")
 		argIdx++
 	}
@@ -280,5 +287,31 @@ func AddStock(sparepartID, qty int) error {
 	_, err := config.DB.Exec(context.Background(),
 		`UPDATE spareparts SET stok = stok + $1, updated_at = NOW() WHERE id = $2`,
 		qty, sparepartID)
+	return err
+}
+
+func GetQRLabel(kode, format string) ([]byte, error) {
+	var data []byte
+	err := config.DB.QueryRow(context.Background(),
+		`SELECT png FROM qr_labels WHERE kode_oracle = $1 AND format = $2`,
+		kode, format).Scan(&data)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil // not generated yet
+	}
+	return data, err
+}
+
+func SaveQRLabel(kode, format string, data []byte) error {
+	_, err := config.DB.Exec(context.Background(),
+		`INSERT INTO qr_labels (kode_oracle, format, png)
+		 VALUES ($1, $2, $3)
+		 ON CONFLICT (kode_oracle, format) DO NOTHING`,
+		kode, format, data)
+	return err
+}
+
+func DeleteQRLabels(kodes ...string) error {
+	_, err := config.DB.Exec(context.Background(),
+		`DELETE FROM qr_labels WHERE kode_oracle = ANY($1)`, kodes)
 	return err
 }

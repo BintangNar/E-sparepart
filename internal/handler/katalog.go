@@ -2,6 +2,7 @@ package handler
 
 import (
 	"fmt"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"sparepart-mgmt/internal/model"
+	"sparepart-mgmt/internal/qrlabel"
 	"sparepart-mgmt/internal/repository"
 	"sparepart-mgmt/internal/service"
 )
@@ -20,7 +22,7 @@ func ShowKatalog(c *gin.Context) {
 	jenisMesin := c.Query("jenis_mesin")
 	search := c.Query("search")
 
-	spareparts, err := repository.GetAllSpareparts(jenisMesin, search)
+	spareparts, err := repository.GetAllSpareparts(jenisMesin, search, false)
 	if err != nil {
 		spareparts = []model.Sparepart{}
 	}
@@ -44,7 +46,9 @@ func SearchSpareparts(c *gin.Context) {
 		c.JSON(http.StatusOK, []gin.H{})
 		return
 	}
-	sps, err := repository.GetAllSpareparts("", q)
+	nameOnly := c.Query("name_only") == "true"
+
+	sps, err := repository.GetAllSpareparts("", q, nameOnly)
 	if err != nil || len(sps) == 0 {
 		c.JSON(http.StatusOK, []gin.H{})
 		return
@@ -192,19 +196,49 @@ func SaveKatalog(c *gin.Context) {
 	if idStr != "" {
 		id, _ := strconv.Atoi(idStr)
 		sp.ID = id
+		old, _ := repository.GetSparepartByID(id) // state before the update
+
+		if err := repository.UpdateSparepart(sp); err != nil {
+			log.Printf("update sparepart %d failed: %v", id, err)
+			jenisMesinList, _ := repository.GetDistinctJenisMesin()
+			renderTemplate(c, "katalog/form.html", gin.H{
+				"Title":          "Form Sparepart",
+				"Sparepart":      sp,
+				"IsEdit":         true,
+				"Error":          "Gagal menyimpan perubahan: " + err.Error(),
+				"JenisMesinList": jenisMesinList,
+			})
+			return
+		}
+
+		// File cleanup only after the update succeeded
 		oldFotoURL := c.PostForm("foto_url_existing")
 		if fotoURL != oldFotoURL && oldFotoURL != "" {
 			deletePhotoFile(oldFotoURL, id)
 		}
-		// Delete old PDF from disk when replaced with a new upload
 		oldPdfURL := c.PostForm("pdf_url_existing")
 		if pdfURL != oldPdfURL && oldPdfURL != "" {
 			deletePDFFile(oldPdfURL)
 		}
-		repository.UpdateSparepart(sp)
+
+		// Stored QR labels are stale if any printed field changed
+		if old != nil && labelFieldsChanged(old, sp) {
+			if err := repository.DeleteQRLabels(old.KodeOracle, sp.KodeOracle); err != nil {
+				log.Printf("qr label: failed to delete labels for %s: %v", old.KodeOracle, err)
+			}
+		}
 		actionLabel = "update_sparepart"
 	} else {
-		repository.CreateSparepart(sp)
+		if err := repository.CreateSparepart(sp); err != nil {
+			log.Printf("create sparepart failed: %v", err)
+			jenisMesinList, _ := repository.GetDistinctJenisMesin()
+			renderTemplate(c, "katalog/form.html", gin.H{
+				"Title":          "Form Sparepart",
+				"Error":          "Gagal menyimpan sparepart: " + err.Error(),
+				"JenisMesinList": jenisMesinList,
+			})
+			return
+		}
 		actionLabel = "create_sparepart"
 	}
 
@@ -215,6 +249,14 @@ func SaveKatalog(c *gin.Context) {
 		toastParam = "edit_success"
 	}
 	c.Redirect(http.StatusFound, "/katalog?toast="+toastParam)
+}
+
+func labelFieldsChanged(old, nw *model.Sparepart) bool {
+	return old.KodeOracle != nw.KodeOracle ||
+		old.NamaItem != nw.NamaItem ||
+		old.Deskripsi != nw.Deskripsi ||
+		old.JenisMesin != nw.JenisMesin ||
+		old.Lokasi != nw.Lokasi
 }
 
 func DownloadKatalogPDF(c *gin.Context) {
@@ -280,6 +322,48 @@ func deletePDFFile(pdfURL string) {
 	}
 	filePath := filepath.Join("web", strings.TrimPrefix(pdfURL, "/"))
 	os.Remove(filePath)
+}
+
+func DownloadQRLabel(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		c.String(http.StatusBadRequest, "ID tidak valid")
+		return
+	}
+	sp, err := repository.GetSparepartByID(id)
+	if err != nil {
+		c.String(http.StatusNotFound, "Sparepart tidak ditemukan")
+		return
+	}
+
+	const format = qrlabel.FormatSmall
+
+	data, err := repository.GetQRLabel(sp.KodeOracle, format)
+	if err != nil {
+		log.Printf("qr label: read %s failed: %v", sp.KodeOracle, err)
+		c.String(http.StatusInternalServerError, "Gagal membaca label")
+		return
+	}
+	if data == nil { // not generated yet
+		data, err = qrlabel.Generate(format, qrlabel.Part{
+			KodeOracle: sp.KodeOracle,
+			NamaItem:   sp.NamaItem,
+			Deskripsi:  sp.Deskripsi,
+			JenisMesin: sp.JenisMesin,
+			Lokasi:     sp.Lokasi,
+		})
+		if err != nil {
+			log.Printf("qr label: generate %q failed: %v", sp.KodeOracle, err)
+			c.String(http.StatusInternalServerError, "Gagal membuat label")
+			return
+		}
+		if err := repository.SaveQRLabel(sp.KodeOracle, format, data); err != nil {
+			log.Printf("qr label: failed to store %s: %v", sp.KodeOracle, err) // still serve it
+		}
+	}
+
+	c.Header("Content-Disposition", "attachment; filename=\""+sp.KodeOracle+".png\"")
+	c.Data(http.StatusOK, "image/png", data)
 }
 
 func DeleteKatalog(c *gin.Context) {

@@ -43,7 +43,7 @@ func ShowPenerimaan(c *gin.Context) {
 		receivings = []model.StockReceiving{}
 	}
 
-	spareparts, _ := repository.GetAllSpareparts("", "")
+	spareparts, _ := repository.GetAllSpareparts("", "", false)
 
 	var totalValue float64
 	for _, r := range receivings {

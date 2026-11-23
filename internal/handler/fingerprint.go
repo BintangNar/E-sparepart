@@ -71,15 +71,17 @@ func FingerprintIdentify(c *gin.Context) {
 	}
 
 	broadcastToAllSessions("biometric_ok", map[string]string{
-		"name":   foundName,
-		"source": foundSource,
+		"name":           foundName,
+		"source":         foundSource,
+		"id_card_number": idCard,
 	})
 
 	log.Printf("[Fingerprint/U.areU] SSE biometric_ok dikirim: %s (%s)", foundName, foundSource)
 	c.JSON(http.StatusOK, gin.H{
-		"status": "ok",
-		"name":   foundName,
-		"source": foundSource,
+		"status":         "ok",
+		"name":           foundName,
+		"source":         foundSource,
+		"id_Card_cumber": idCard,
 	})
 }
 

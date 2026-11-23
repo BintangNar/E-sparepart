@@ -29,3 +29,7 @@ migrate
 
 # VS Code workspace files
 *.code-workspace
+
+#docker
+.env.docker
+db_seed.sql

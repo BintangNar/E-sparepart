@@ -13,7 +13,7 @@ func ShowStok(c *gin.Context) {
 	search := c.Query("search")
 	statusFilter := c.Query("status")
 
-	all, err := repository.GetAllSpareparts(jenisMesin, search)
+	all, err := repository.GetAllSpareparts(jenisMesin, search, false)
 	if err != nil {
 		all = []model.Sparepart{}
 	}
@@ -49,7 +49,7 @@ func ShowStok(c *gin.Context) {
 	}
 
 	renderTemplate(c, "stok/index.html", gin.H{
-		"Title":           "Monitoring Stok",
+		"Title":           "Monitoring Inventory",
 		"Spareparts":      filtered,
 		"JenisMesinList":  jenisMesinList,
 		"FilterJenis":     jenisMesin,

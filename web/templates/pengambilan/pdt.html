@@ -1,0 +1,192 @@
+{{template "base_minimal" .}}
+{{define "content"}}
+<style>
+  body { background:#f4f4f4; margin:0; }
+  .pdt-wrap { max-width:420px; margin:0 auto; padding:12px; font-size:15px; }
+  .pdt-topbar { background:#0B2D59; color:white; border-radius:12px; padding:12px 16px; margin-bottom:12px; }
+  .pdt-timer { font-family:monospace; font-size:22px; font-weight:bold; }
+  .pdt-idle { text-align:center; padding:80px 20px; color:#999; }
+  .pdt-item { display:flex; align-items:center; gap:10px; background:white; border-radius:10px; padding:12px; margin-bottom:8px; }
+  .pdt-qty-btn { width:36px; height:36px; border-radius:8px; border:1px solid #ddd; background:#f9f9f9; font-size:18px; font-weight:bold; }
+  .pdt-scan-input { width:100%; padding:14px; font-size:16px; border-radius:10px; border:1px solid #ccc; margin-top:12px; }
+</style>
+
+<div x-data="pdtScan()" class="pdt-wrap">
+
+  <div x-show="status === 'idle'" class="pdt-idle">
+    <p style="font-size:18px;">Menunggu sesi dimulai...</p>
+    <p style="font-size:13px;">Identifikasi diri di desktop untuk memulai</p>
+  </div>
+
+  <div style="position:fixed; top:12px; left:12px; right:12px; z-index:1000; display:flex; flex-direction:column; gap:8px; pointer-events:none;">
+  <template x-for="t in toasts" :key="t.id">
+    <div style="background:white; border-radius:12px; box-shadow:0 4px 16px rgba(0,0,0,0.12); padding:12px 14px; display:flex; align-items:flex-start; gap:10px; pointer-events:auto;">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="#c0392b" style="width:20px; height:20px; flex-shrink:0; margin-top:1px;">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
+      </svg>
+      <div style="flex:1; font-size:13px; color:#333; line-height:1.4;" x-text="t.msg"></div>
+      <button @click="toasts = toasts.filter(x => x.id !== t.id)" style="background:none; border:none; color:#999; font-size:16px; line-height:1; padding:0; flex-shrink:0;">×</button>
+    </div>
+  </template>
+</div>
+
+  <div x-show="status === 'active' || status === 'expired'">
+    <div class="pdt-topbar">
+      <div style="font-size:13px; opacity:0.8;">Pemohon</div>
+      <div style="font-size:17px; font-weight:600;" x-text="workerName"></div>
+      <div style="font-size:13px; opacity:0.8;" x-text="'NIK: ' + workerNik"></div>
+      <div style="margin-top:8px; display:flex; justify-content:space-between; align-items:center;">
+        <span style="font-size:13px;" x-text="status === 'active' ? 'Sisa waktu' : 'Sesi berakhir'"></span>
+        <span class="pdt-timer" x-text="status === 'active' ? remainingLabel : '0:00'"></span>
+      </div>
+    </div>
+
+    <div x-show="status === 'expired'" style="background:#fdf1f1; color:#c0392b; padding:10px; border-radius:10px; margin-bottom:12px; font-size:13px; text-align:center;">
+      Menunggu pemohon menyelesaikan request di desktop.
+    </div>
+
+    <input x-show="status === 'active'" type="text" x-ref="scanInput"
+      inputmode="none"
+      class="pdt-scan-input"
+      placeholder="Scan kode qr..."
+      x-init="$watch('status', value => {if (value === 'active') $nextTick(() => $refs.scanInput.focus());})"
+      @keydown.enter.prevent="scanOracle($el.value.trim()); $el.value=''; $el.focus()" />
+
+    <div style="margin-top:16px;">
+      <template x-for="item in items" :key="item.id">
+        <div class="pdt-item">
+          <div style="flex:1; min-width:0;">
+            <div style="font-weight:600; font-size:14px;" x-text="item.nama_item"></div>
+            <div style="font-size:12px; color:#888;" x-text="item.kode_oracle"></div>
+          </div>
+          <button class="pdt-qty-btn" @click="adjustQty(item.id, item.jumlah - 1)">−</button>
+          <span style="min-width:24px; text-align:center; font-weight:bold;" x-text="item.jumlah"></span>
+          <button class="pdt-qty-btn" @click="adjustQty(item.id, item.jumlah + 1)">+</button>
+        </div>
+      </template>
+      <div x-show="items.length === 0" style="text-align:center; color:#aaa; padding:30px 0;">
+        Belum ada item
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function pdtScan() {
+  return {
+    stationId: 'PC1',
+    status: 'idle',
+    sessionId: null,
+    expiresAt: null,
+    remainingLabel: '',
+    workerName: '',
+    workerNik: '',
+    items: [],
+    _timer: null,
+    _es: null,
+    toasts: [],
+
+    init() {
+      this.connect();
+    },
+
+    connect() {
+      var self = this;
+      this._es = new EventSource('/api/scan-session/station/' + this.stationId + '/stream');
+
+      this._es.addEventListener('idle', function () {
+        self.status = 'idle';
+        self.items = [];
+        clearInterval(self._timer);
+      });
+
+      this._es.addEventListener('session_update', function (e) {
+        var d = JSON.parse(e.data);
+        self.status = d.status;
+        self.sessionId = d.session_id;
+        self.expiresAt = d.expires_at;
+        self.workerName = d.worker_name || '';
+        self.workerNik = d.worker_nik || '';
+        self.items = d.items || [];
+        self.startTimer();
+        if (self.status === 'active') {
+          self.$nextTick(function () {
+            if (self.$refs.scanInput) self.$refs.scanInput.focus();
+          });
+        }
+      });
+
+      this._es.onerror = function () {
+        setTimeout(function () { self.connect(); }, 2000);
+      };
+    },
+
+    startTimer() {
+      clearInterval(this._timer);
+      if (this.status !== 'active') return;
+      var self = this;
+      this._timer = setInterval(function () {
+        var remaining = new Date(self.expiresAt) - new Date();
+        if (remaining <= 0) {
+          self.status = 'expired';
+          clearInterval(self._timer);
+        } else {
+          var m = Math.floor(remaining / 60000);
+          var s = Math.floor((remaining % 60000) / 1000);
+          self.remainingLabel = m + ':' + String(s).padStart(2, '0');
+        }
+      }, 1000);
+    },
+
+    async scanOracle(kode) {
+  if (!kode || this.status !== 'active') return;
+  try {
+    var res = await fetch('/api/sparepart/oracle?kode=' + encodeURIComponent(kode));
+    var data = await res.json();
+    if (!res.ok) { this.showToast(data.error || 'Kode tidak ditemukan'); return; }
+    var addRes = await fetch('/api/scan-session/' + this.sessionId + '/items', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ sparepart_id: data.sparepart_id })
+    });
+    var addData = await addRes.json();
+    if (addData.status === 'rejected') {
+      this.showToast(addData.message);
+      return;
+    }
+    if (addData.warning) {
+      this.showToast(addData.warning);
+    }
+  } catch (e) {
+    this.showToast('Gagal: ' + e.message);
+  }
+},
+
+    async adjustQty(itemId, newQty) {
+      if (newQty < 1) return;
+      try {
+        var res = await fetch('/api/scan-session/' + this.sessionId + '/items/' + itemId, {
+          method: 'PATCH',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ jumlah: newQty })
+        });
+        var data = await res.json();
+        if (data.status === 'rejected'){
+          this.showToast(data.message);
+        }
+      } catch (e) {
+        this.showToast('Gagal mengubah jumlah: ' + e.message);
+      }
+    },
+    showToast(msg, type) {
+      var id = Date.now() + Math.random();
+      this.toasts.push({ id: id, msg: msg, type: type || 'error' });
+      var self = this;
+      setTimeout(function () {
+      self.toasts = self.toasts.filter(function (t) { return t.id !== id; });
+      }, 3000);
+    }
+  }
+}
+</script>
+{{end}}

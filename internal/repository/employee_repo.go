@@ -11,20 +11,20 @@ import (
 func GetEmployeeByIDCard(idCardNumber string) (*model.EmployeeIDCard, error) {
 	e := &model.EmployeeIDCard{}
 	err := config.DB.QueryRow(context.Background(),
-		`SELECT id, id_card_number, full_name, is_active, COALESCE(notes, '')
+		`SELECT id, id_card_number, full_name, is_active, COALESCE(notes, ''), COALESCE(seksi, '')
 		 FROM employee_id_cards
 		 WHERE id_card_number = $1 AND is_active = TRUE`,
-		idCardNumber).Scan(&e.ID, &e.IDCardNumber, &e.FullName, &e.IsActive, &e.Notes)
+		idCardNumber).Scan(&e.ID, &e.IDCardNumber, &e.FullName, &e.IsActive, &e.Notes, &e.Division)
 	return e, err
 }
 
 func GetEmployeeByFingerprintID(fingerprintID string) (*model.EmployeeIDCard, error) {
 	e := &model.EmployeeIDCard{}
 	err := config.DB.QueryRow(context.Background(),
-		`SELECT id, id_card_number, full_name, is_active, COALESCE(notes, '')
+		`SELECT id, id_card_number, full_name, is_active, COALESCE(notes, ''), COALESCE(seksi, '')
 		 FROM employee_id_cards
 		 WHERE fingerprint_id = $1 AND is_active = TRUE`,
-		fingerprintID).Scan(&e.ID, &e.IDCardNumber, &e.FullName, &e.IsActive, &e.Notes)
+		fingerprintID).Scan(&e.ID, &e.IDCardNumber, &e.FullName, &e.IsActive, &e.Notes, &e.Division)
 	return e, err
 }
 
@@ -213,4 +213,16 @@ func IsFingerprintTemplateTaken(template string, excludeID int) (bool, error) {
 		 WHERE fingerprint_template = $1 AND id != $2`,
 		template, excludeID).Scan(&count)
 	return count > 0, err
+}
+
+func GetWorkerIdentity(idCardNumber int) (*model.EmployeeIDCard, error) {
+	w := &model.EmployeeIDCard{}
+	row := config.DB.QueryRow(context.Background(),
+		`SELECT full_name, id_card_number FROM employee_id_cards WHERE id_card_number = $1 LIMIT 1`,
+		idCardNumber)
+	err := row.Scan(&w.FullName, &w.IDCardNumber)
+	if err != nil {
+		return nil, err
+	}
+	return w, nil
 }

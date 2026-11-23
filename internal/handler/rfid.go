@@ -1,11 +1,12 @@
 package handler
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"sync"
 	"time"
+
+	"crypto/rand"
 
 	"github.com/gin-gonic/gin"
 
@@ -48,7 +49,10 @@ func pushSSE(sessionID, eventType, data string) {
 	}
 }
 
-// CreateRFIDSession creates a new scan session when the pemohon opens the scan page.
+// CreateRFIDSession creates a new identification-transport session.
+// Despite the name, this is now used purely to carry fingerprint/NIK
+// identification events (biometric_ok, biometric_error, etc.) to the
+// browser — decoupled from any actual RFID hardware, which is abandoned.
 // POST /api/rfid/session
 func CreateRFIDSession(c *gin.Context) {
 	userID, _, _, _ := GetSessionUser(c)
@@ -68,60 +72,10 @@ func CreateRFIDSession(c *gin.Context) {
 	})
 }
 
-// ScanRFIDFromDevice receives EPC tag data from the Chainway R1 device (not the browser).
-// POST /api/rfid/scan — body: { "epc": "...", "session_id": "..." }
-func ScanRFIDFromDevice(c *gin.Context) {
-	var req struct {
-		EPC       string `json:"epc"`
-		SessionID string `json:"session_id"`
-	}
-
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Format body tidak valid, butuh: {epc, session_id}"})
-		return
-	}
-
-	if req.EPC == "" || req.SessionID == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "epc dan session_id wajib diisi"})
-		return
-	}
-
-	session, err := repository.GetRFIDSession(req.SessionID)
-	if err != nil || !session.IsActive || time.Now().After(session.ExpiresAt) {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi RFID tidak valid atau sudah expired"})
-		return
-	}
-
-	sp, err := repository.GetSparepartByRFID(req.EPC)
-	if err != nil {
-		errData, _ := json.Marshal(gin.H{
-			"epc":     req.EPC,
-			"message": fmt.Sprintf("RFID tidak dikenali: %s", req.EPC),
-		})
-		pushSSE(req.SessionID, "rfid_error", string(errData))
-		c.JSON(http.StatusOK, gin.H{"status": "not_found", "epc": req.EPC})
-		return
-	}
-
-	itemData, _ := json.Marshal(gin.H{
-		"sparepart_id": sp.ID,
-		"nama_item":    sp.NamaItem,
-		"kode_oracle":  sp.KodeOracle,
-		"no_part":      sp.NoPart,
-		"deskripsi":    sp.Deskripsi,
-		"epc":          req.EPC,
-		"stok":         sp.Stok,
-		"lokasi":       sp.Lokasi,
-	})
-	pushSSE(req.SessionID, "rfid_scanned", string(itemData))
-
-	c.JSON(http.StatusOK, gin.H{
-		"status":      "ok",
-		"nama_item":   sp.NamaItem,
-		"kode_oracle": sp.KodeOracle,
-	})
-}
-
+// StreamRFID streams identification events (biometric_ok/biometric_error/
+// fingerprint_cancelled) to the browser over SSE. Same note as above —
+// name is legacy, purpose is now purely identity transport.
+// GET /api/rfid/stream?session_id=...
 func StreamRFID(c *gin.Context) {
 	sessionID := c.Query("session_id")
 	if sessionID == "" {
@@ -132,7 +86,7 @@ func StreamRFID(c *gin.Context) {
 	c.Header("Content-Type", "text/event-stream")
 	c.Header("Cache-Control", "no-cache")
 	c.Header("Connection", "keep-alive")
-	c.Header("X-Accel-Buffering", "no") // prevent nginx from buffering SSE
+	c.Header("X-Accel-Buffering", "no")
 
 	ch := registerSSE(sessionID)
 	defer unregisterSSE(sessionID)
@@ -165,5 +119,5 @@ func StreamRFID(c *gin.Context) {
 }
 
 func generateSessionID() string {
-	return fmt.Sprintf("rfid-%d", time.Now().UnixNano())
+	return "fmid-" + rand.Text()
 }

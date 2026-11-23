@@ -186,6 +186,7 @@ func CreateRFIDSession(sessionID string, pemohonID int, expiresAt time.Time) (*m
 		ExpiresAt: expiresAt,
 		IsActive:  true,
 	}, nil
+
 }
 
 // GetRFIDSession fetches a session by its ID.

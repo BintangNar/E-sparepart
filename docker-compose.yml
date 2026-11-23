@@ -1,0 +1,29 @@
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: E_sparepart
+      POSTGRES_USER: sparepart
+      POSTGRES_PASSWORD: sparepart
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./db_seed.sql:/docker-entrypoint-initdb.d/01_seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U sparepart -d E_sparepart"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env.docker
+    ports:
+      - "8081:8080"
+    shm_size: "1gb"
+    init: true
+
+volumes:
+  pgdata:

@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"log"
+	"net/http"
 	"os"
 	"strings"
 
@@ -25,9 +26,11 @@ func main() {
 		Path:     "/",
 		MaxAge:   86400 * 7,
 		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
 	}
 
 	r := gin.Default()
+	r.Use(SecurityHeaders())
 
 	r.Static("/static", "./web/static")
 	r.Static("/uploads", "./uploads")
@@ -46,9 +49,6 @@ func main() {
 
 	api := r.Group("/api")
 	{
-		api.POST("/rfid/scan", handler.ScanRFIDFromDevice)
-		api.GET("/rfid/stream", handler.StreamRFID)
-		api.POST("/rfid/session", handler.RequireAuth, handler.CreateRFIDSession)
 		// ── Fingerprint U.are.U 4500 ─────────────────────────────────────────
 		api.GET("/fingerprint/templates", handler.FingerprintGetTemplates)
 		api.POST("/fingerprint/identify", handler.FingerprintIdentify)
@@ -59,6 +59,23 @@ func main() {
 		api.POST("/fingerprint/scan-cancel", handler.FingerprintScanCancel)
 		api.POST("/fingerprint/capture-done", handler.FingerprintCaptureDone)
 		api.GET("/fingerprint/scan-status", handler.FingerprintScanStatus)
+		api.GET("nik/lookup", handler.LookupKaryawanByID)
+		api.POST("/rfid/session", handler.RequireAuth, handler.CreateRFIDSession)
+		api.GET("/rfid/stream", handler.RequireAuth, handler.StreamRFID)
+
+		// ── Scan session (desktop + PDT sync) ─────────────────────────────
+		scanSession := api.Group("/scan-session")
+		scanSession.Use(handler.RequireAuth)
+		{
+			scanSession.POST("/start", handler.StartScanSession)
+			scanSession.GET("/station/:station_id/current", handler.GetCurrentScanSession)
+			scanSession.GET("/:session_id/stream", handler.StreamScanSession)
+			scanSession.POST("/:session_id/items", handler.AddScanSessionItem)
+			scanSession.PATCH("/:session_id/items/:item_id", handler.UpdateScanSessionItem)
+			scanSession.DELETE("/:session_id/items/:item_id", handler.RemoveScanSessionItem)
+			scanSession.POST("/:session_id/discard", handler.DiscardScanSession)
+			scanSession.GET("/station/:station_id/stream", handler.StreamStationEvents)
+		}
 	}
 	auth := r.Group("/")
 	auth.Use(handler.RequireAuth)
@@ -81,6 +98,7 @@ func main() {
 			adminOnly.GET("/katalog/:id/edit", handler.ShowKatalogForm)
 			adminOnly.POST("/katalog/save", handler.SaveKatalog)
 			adminOnly.POST("/katalog/:id/delete", handler.DeleteKatalog)
+			adminOnly.GET("/katalog/:id/qr-label", handler.DownloadQRLabel)
 
 			// Kelola User
 			adminOnly.GET("/users", handler.ShowUsers)
@@ -113,7 +131,8 @@ func main() {
 		pengambilan.Use(handler.RequireRole("pemohon"))
 		{
 			pengambilan.GET("/form", handler.ShowPengambilanForm)
-			pengambilan.POST("/submit", handler.SubmitRequest)
+			pengambilan.GET("/PDT", handler.ShowPDTScan)
+			pengambilan.POST("/submit/:session_id", handler.SubmitRequest)
 			pengambilan.GET("/status/:id", handler.ShowRequestStatus)
 		}
 
@@ -176,7 +195,6 @@ func main() {
 		auth.GET("/struk/:id/pdf", handler.DownloadStrukPDF)
 
 		// ── Non-Inventory ─────────────────────────────────
-		// Pemohon: buat & lihat permintaan sendiri
 		niPemohon := auth.Group("/non-inventory/permintaan")
 		niPemohon.Use(handler.RequireRole("pemohon"))
 		{
@@ -214,7 +232,6 @@ func main() {
 			handler.ToggleNIDone)
 	}
 
-	// ─── 8. Start server ─────────────────────────────────────
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8080"
@@ -244,5 +261,35 @@ func loadEnv(filename string) {
 		if os.Getenv(key) == "" {
 			os.Setenv(key, val)
 		}
+	}
+	if err := scanner.Err(); err != nil {
+		log.Printf("warning: error reading %s: %v", filename, err)
+	}
+}
+
+func SecurityHeaders() gin.HandlerFunc {
+	const csp = "default-src 'self'; " +
+		"script-src 'self' 'unsafe-inline' 'unsafe-eval'; " +
+		"style-src 'self' 'unsafe-inline'; " +
+		"font-src 'self' data:; " +
+		"img-src 'self' data: blob:; " +
+		"connect-src 'self'; " +
+		"object-src 'none'; " +
+		"base-uri 'self'; " +
+		"form-action 'self'; " +
+		"frame-ancestors 'self'"
+
+	return func(c *gin.Context) {
+		h := c.Writer.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "SAMEORIGIN")
+		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		h.Set("Content-Security-Policy", csp)
+
+		path := c.Request.URL.Path
+		if !strings.HasPrefix(path, "/static/") && !strings.HasPrefix(path, "/uploads/") {
+			h.Set("Cache-Control", "no-store")
+		}
+		c.Next()
 	}
 }

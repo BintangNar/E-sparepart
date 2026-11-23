@@ -1,85 +1,85 @@
 
-{{with .Sparepart}}
-<div class="flex flex-col sm:flex-row gap-5">
-  <!-- Photo -->
-  <div class="w-full sm:w-48 flex-shrink-0">
-    {{if .FotoURL}}
-    <img src="{{.FotoURL}}" alt="{{.NamaItem}}" class="w-full rounded-xl object-cover aspect-square"/>
-    {{else}}
-    <div class="w-full aspect-square rounded-xl bg-gray-100 flex items-center justify-center text-gray-300">
-      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" class="w-16 h-16">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28Z" />
-        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
-      </svg>
-    </div>
-    {{end}}
-  </div>
-
-  <!-- Details -->
-  <div class="flex-1 space-y-2">
-    <h3 class="text-xl font-bold text-gray-800">{{.NamaItem}}</h3>
-    {{if .Deskripsi}}<p class="text-sm text-gray-500">{{.Deskripsi}}</p>{{end}}
-
-    <div class="divider my-2"></div>
-
-    <div class="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-      <div>
-        <p class="text-gray-400 text-xs">Kode Oracle</p>
-        <p class="font-medium">{{.KodeOracle}}</p>
-      </div>
-      <div>
-        <p class="text-gray-400 text-xs">Jenis Mesin</p>
-        <p class="font-medium">{{.JenisMesin}}</p>
-      </div>
-      <div>
-        <p class="text-gray-400 text-xs">Lokasi</p>
-        <p class="font-medium">{{.Lokasi}}</p>
-      </div>
-      <div>
-        <p class="text-gray-400 text-xs">Harga</p>
-        <p class="font-medium">{{formatRupiah .Harga}}</p>
-      </div>
-      <div>
-        <p class="text-gray-400 text-xs">Usage Per Year</p>
-        <p class="font-medium">{{.UsagePerYear}} unit/tahun</p>
-      </div>
-    </div>
-
-    <!-- Stock info -->
-    <div class="flex gap-3 mt-3">
-      <div class="stat bg-base-100 rounded-xl p-3 flex-1">
-        <div class="stat-title text-xs">Stok Saat Ini</div>
-        <div class="stat-value text-2xl {{if eq .Stok 0}}text-error{{else if le .Stok .MinStok}}text-warning{{else}}text-success{{end}}">{{.Stok}}</div>
-      </div>
-      <div class="stat bg-base-100 rounded-xl p-3 flex-1">
-        <div class="stat-title text-xs">Min Stok</div>
-        <div class="stat-value text-2xl">{{.MinStok}}</div>
-      </div>
-      <div class="stat bg-base-100 rounded-xl p-3 flex-1">
-        <div class="stat-title text-xs">Max Stok</div>
-        <div class="stat-value text-2xl">{{.MaxStok}}</div>
-      </div>
-    </div>
-
-    <!-- Download PDF / Edit actions -->
-    <div class="pt-2 flex gap-2 flex-wrap">
-      {{if .PdfURL}}
-      <a href="/katalog/{{.ID}}/pdf" class="btn btn-sm text-white" style="background:#568C20;border-color:#568C20"
-        target="_blank">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
-        </svg>
-        Download PDF Drawing
-      </a>
+  {{with .Sparepart}}
+  <div class="flex flex-col sm:flex-row gap-5">
+    <!-- Photo -->
+    <div class="w-full sm:w-48 flex-shrink-0">
+      {{if .FotoURL}}
+      <img src="{{.FotoURL}}" alt="{{.NamaItem}}" class="w-full rounded-xl object-cover aspect-square"/>
       {{else}}
-      <button class="btn btn-sm opacity-50 cursor-not-allowed" disabled
-        style="background:#e5e7eb;border-color:#d1d5db;color:#6b7280;">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
+      <div class="w-full aspect-square rounded-xl bg-gray-100 flex items-center justify-center text-gray-300">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" class="w-16 h-16">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28Z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
         </svg>
-        PDF Belum Di-Upload
-      </button>
+      </div>
       {{end}}
+    </div>
+
+    <!-- Details -->
+    <div class="flex-1 space-y-2">
+      <h3 class="text-xl font-bold text-gray-800">{{.NamaItem}}</h3>
+      {{if .Deskripsi}}<p class="text-sm text-gray-500">{{.Deskripsi}}</p>{{end}}
+
+      <div class="divider my-2"></div>
+
+      <div class="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+        <div>
+          <p class="text-gray-400 text-xs">Kode Oracle</p>
+          <p class="font-medium">{{.KodeOracle}}</p>
+        </div>
+        <div>
+          <p class="text-gray-400 text-xs">Jenis Mesin</p>
+          <p class="font-medium">{{.JenisMesin}}</p>
+        </div>
+        <div>
+          <p class="text-gray-400 text-xs">Lokasi</p>
+          <p class="font-medium">{{.Lokasi}}</p>
+        </div>
+        <div>
+          <p class="text-gray-400 text-xs">Harga</p>
+          <p class="font-medium">{{formatRupiah .Harga}}</p>
+        </div>
+        <div>
+          <p class="text-gray-400 text-xs">Usage Per Year</p>
+          <p class="font-medium">{{.UsagePerYear}} unit/tahun</p>
+        </div>
+      </div>
+
+      <!-- Stock info -->
+      <div class="flex gap-3 mt-3">
+        <div class="stat bg-base-100 rounded-xl p-3 flex-1">
+          <div class="stat-title text-xs">Stok Saat Ini</div>
+          <div class="stat-value text-2xl {{if eq .Stok 0}}text-error{{else if le .Stok .MinStok}}text-warning{{else}}text-success{{end}}">{{.Stok}}</div>
+        </div>
+        <div class="stat bg-base-100 rounded-xl p-3 flex-1">
+          <div class="stat-title text-xs">Min Stok</div>
+          <div class="stat-value text-2xl">{{.MinStok}}</div>
+        </div>
+        <div class="stat bg-base-100 rounded-xl p-3 flex-1">
+          <div class="stat-title text-xs">Max Stok</div>
+          <div class="stat-value text-2xl">{{.MaxStok}}</div>
+        </div>
+      </div>
+
+      <!-- Download PDF / Edit actions -->
+      <div class="pt-2 flex gap-2 flex-wrap">
+        {{if .PdfURL}}
+        <a href="/katalog/{{.ID}}/pdf" class="btn btn-sm text-white" style="background:#568C20;border-color:#568C20"
+          target="_blank">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
+          </svg>
+          Download PDF Drawing
+        </a>
+        {{else}}
+        <button class="btn btn-sm opacity-50 cursor-not-allowed" disabled
+          style="background:#e5e7eb;border-color:#d1d5db;color:#6b7280;">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
+          </svg>
+          PDF Belum Di-Upload
+        </button>
+        {{end}}
       {{if $.CanEdit}}
       <a href="/katalog/{{.ID}}/edit" class="btn btn-sm btn-ghost border">
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
@@ -87,8 +87,14 @@
         </svg>
         Edit
       </a>
+      <a href="/katalog/{{.ID}}/qr-label" hx-boost="false" class="btn btn-sm btn-ghost border">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
+        </svg>
+        Save QR Label
+      </a>
       {{end}}
+      </div>
     </div>
   </div>
-</div>
-{{end}}
+  {{end}}
