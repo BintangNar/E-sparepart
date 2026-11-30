@@ -8,6 +8,8 @@
 <div class="alert alert-warning mb-4"><span>{{.Warning}}</span></div>
 {{end}}
 
+body: JSON.stringify({ purpose: 'identify', session_id: this.identSessionId })
+
 <script>
   document.addEventListener('alpine:init', () => {
     Alpine.data('pengambilanForm', () => ({
@@ -324,12 +326,19 @@ applyIdentifiedDivision(division) {
 },
 
 listenIdentSSE() {
-  if (!this.identSessionId) return;
   var self = this;
-  var es = new EventSource('/api/rfid/stream?session_id=' + this.identSessionId);
+  if (this._identES) this._identES.close();
+  var es = new EventSource('/api/rfid/stream');
+  this._identES = es;
+
+  es.onerror = function () { self._identRetries = 0}
   es.onerror = function () {
-    setTimeout(function () { self.listenIdentSSE(); }, 2000);
+     if (es.readyState === EventSource.CLOSED && (self._identRetries = (self._identRetries || 0) + 1) <= 5) {
+      es.close();
+      setTimeout(function () { self.startIdentSession(); }, 2000);
+    }
   };
+
   es.addEventListener('connected', function () {});
   es.addEventListener('biometric_ok', function (e) {
     var d = JSON.parse(e.data);

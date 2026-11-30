@@ -50,16 +50,17 @@ func main() {
 	api := r.Group("/api")
 	{
 		// ── Fingerprint U.are.U 4500 ─────────────────────────────────────────
-		api.GET("/fingerprint/templates", handler.FingerprintGetTemplates)
-		api.POST("/fingerprint/identify", handler.FingerprintIdentify)
-		api.POST("/fingerprint/enroll", handler.HandleFingerprintEnroll)
-		api.POST("/fingerprint/register-scan", handler.FingerprintRegisterScan)
-		// On-demand scan control (browser → server → listener polling)
-		api.POST("/fingerprint/scan-request", handler.FingerprintScanRequest)
-		api.POST("/fingerprint/scan-cancel", handler.FingerprintScanCancel)
-		api.POST("/fingerprint/capture-done", handler.FingerprintCaptureDone)
-		api.GET("/fingerprint/scan-status", handler.FingerprintScanStatus)
-		api.GET("nik/lookup", handler.LookupKaryawanByID)
+		// Listener only (same machine). Nothing under web/ calls these.
+		api.GET("/fingerprint/templates", handler.RequireDevice, handler.FingerprintGetTemplates)
+		api.POST("/fingerprint/identify", handler.RequireDevice, handler.FingerprintIdentify)
+		api.POST("/fingerprint/register-scan", handler.RequireDevice, handler.FingerprintRegisterScan)
+		api.POST("/fingerprint/capture-done", handler.RequireDevice, handler.FingerprintCaptureDone)
+		api.GET("/fingerprint/scan-status", handler.RequireDevice, handler.FingerprintScanStatus)
+
+		// Logged-in pages
+		api.POST("/fingerprint/scan-request", handler.RequireAuth, handler.FingerprintScanRequest)
+		api.POST("/fingerprint/scan-cancel", handler.RequireAuth, handler.FingerprintScanCancel)
+		api.GET("nik/lookup", handler.RequireAuth, handler.RequireRole("pemohon"), handler.LookupKaryawanByID)
 		api.POST("/rfid/session", handler.RequireAuth, handler.CreateRFIDSession)
 		api.GET("/rfid/stream", handler.RequireAuth, handler.StreamRFID)
 
