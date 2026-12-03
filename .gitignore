@@ -8,6 +8,8 @@
 web/static/css/app.css
 web/static/js/app.js
 
+cmd/migration
+
 assets/node_modules/
 assets/package-lock.json
 
