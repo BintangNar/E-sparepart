@@ -28,6 +28,7 @@ services:
     shm_size: "1gb"
     init: true
     volumes:
+      - ./web:/app/web
       - ./uploads:/app/uploads
       - ./static_uploads:/app/web/static/uploads
 
