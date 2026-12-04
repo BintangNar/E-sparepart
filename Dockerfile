@@ -13,7 +13,7 @@ COPY --from=build /out/server ./server
 COPY --from=build /src/web ./web
 RUN mkdir -p /app/uploads \
  && chown -R app:app /app/uploads /app/web/static/uploads
-ENV GIN_MODE=release PORT=8080
+ENV GIN_MODE=release PORT=
 USER app
-EXPOSE 8080
+EXPOSE 8800
 CMD ["./server"]
