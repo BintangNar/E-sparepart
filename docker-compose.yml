@@ -9,7 +9,7 @@ services:
       PGDATA: /var/lib/postgresql/data
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./db_seed.sql:/docker-entrypoint-initdb.d/01_seed.sql:ro
+      - ./db_seed.sql.gz:/docker-entrypoint-initdb.d/01_seed.sql.gz:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U sparepart -d E_sparepart"]
       interval: 5s
@@ -24,7 +24,7 @@ services:
         condition: service_healthy
     env_file: .env.docker
     ports:
-      - "8803:8080"
+      - "8803:8800"
     shm_size: "1gb"
     init: true
     volumes:
